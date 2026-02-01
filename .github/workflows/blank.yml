@@ -1,0 +1,188 @@
+import customtkinter as ctk
+import hashlib
+import time
+import math
+import threading
+from datetime import datetime
+from tkinter import messagebox, filedialog
+
+# --- Theme Configuration ---
+ctk.set_appearance_mode("Dark")
+ctk.set_default_color_theme("blue")
+
+class CrackberryApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("Crackberry v9.0 - Professional Password Security Suite")
+        self.geometry("1000x800")
+
+        # Global State
+        self.dictionary_passwords = []
+        self.analysis_results = []
+
+        # Grid layout
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+
+        # --- Sidebar Navigation ---
+        self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0)
+        self.sidebar.grid(row=0, column=0, sticky="nsew")
+        
+        self.logo_label = ctk.CTkLabel(self.sidebar, text="🔐 CRACKBERRY", font=ctk.CTkFont(size=20, weight="bold"))
+        self.logo_label.grid(row=0, column=0, padx=20, pady=(20, 10))
+        self.ver_label = ctk.CTkLabel(self.sidebar, text="Version 9.0", font=ctk.CTkFont(size=12))
+        self.ver_label.grid(row=1, column=0, padx=20, pady=(0, 20))
+
+        self.btn_dict = ctk.CTkButton(self.sidebar, text="Dictionary Gen", command=lambda: self.select_frame("dict"))
+        self.btn_dict.grid(row=2, column=0, padx=20, pady=10)
+        
+        self.btn_hash = ctk.CTkButton(self.sidebar, text="Hash Extractor", command=lambda: self.select_frame("hash"))
+        self.btn_hash.grid(row=3, column=0, padx=20, pady=10)
+
+        self.btn_brute = ctk.CTkButton(self.sidebar, text="Brute Force", command=lambda: self.select_frame("brute"))
+        self.btn_brute.grid(row=4, column=0, padx=20, pady=10)
+
+        self.btn_analyze = ctk.CTkButton(self.sidebar, text="Analyzer", command=lambda: self.select_frame("analyze"))
+        self.btn_analyze.grid(row=5, column=0, padx=20, pady=10)
+
+        # --- Frames ---
+        self.create_dict_frame()
+        self.create_hash_frame()
+        self.create_brute_frame()
+        self.create_analyze_frame()
+
+        self.select_frame("dict")
+
+    def select_frame(self, name):
+        self.dict_frame.grid_forget()
+        self.hash_frame.grid_forget()
+        self.brute_frame.grid_forget()
+        self.analyze_frame.grid_forget()
+
+        if name == "dict": self.dict_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        elif name == "hash": self.hash_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        elif name == "brute": self.brute_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        elif name == "analyze": self.analyze_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+
+    # --- Tool 1: Dictionary Generator Logic ---
+    def create_dict_frame(self):
+        self.dict_frame = ctk.CTkScrollableFrame(self)
+        ctk.CTkLabel(self.dict_frame, text="📝 Dictionary Generator", font=("Arial", 24, "bold")).pack(pady=10)
+        
+        self.target_name = ctk.CTkEntry(self.dict_frame, placeholder_text="Target Name", width=400)
+        self.target_name.pack(pady=5)
+        
+        self.target_dob = ctk.CTkEntry(self.dict_frame, placeholder_text="DOB (YYYYMMDD)", width=400)
+        self.target_dob.pack(pady=5)
+
+        self.leet_cb = ctk.CTkCheckBox(self.dict_frame, text="Enable Leet Speak (a=4, e=3)")
+        self.leet_cb.pack(pady=5)
+
+        ctk.CTkButton(self.dict_frame, text="Generate Wordlist", command=self.generate_dict).pack(pady=20)
+        self.dict_output = ctk.CTkTextbox(self.dict_frame, height=200, width=500)
+        self.dict_output.pack(pady=10)
+
+    def generate_dict(self):
+        name = self.target_name.get().lower()
+        dob = self.target_dob.get()
+        words = [name, dob, f"{name}{dob}", f"{name}123", f"{name}!"]
+        
+        if self.leet_cb.get():
+            leet = name.replace('a', '4').replace('e', '3').replace('i', '1').replace('o', '0')
+            words.append(leet)
+        
+        self.dictionary_passwords = words
+        self.dict_output.delete("1.0", "end")
+        self.dict_output.insert("end", "\n".join(words))
+
+    # --- Tool 2: Hash Generator ---
+    def create_hash_frame(self):
+        self.hash_frame = ctk.CTkFrame(self)
+        ctk.CTkLabel(self.hash_frame, text="🔐 Hash Generator", font=("Arial", 24, "bold")).pack(pady=10)
+        
+        self.hash_input = ctk.CTkEntry(self.hash_frame, placeholder_text="Enter text to hash", width=400)
+        self.hash_input.pack(pady=10)
+
+        self.algo_choice = ctk.CTkOptionMenu(self.hash_frame, values=["MD5", "SHA-1", "SHA-256"])
+        self.algo_choice.pack(pady=10)
+
+        ctk.CTkButton(self.hash_frame, text="Generate Hash", command=self.run_hash).pack(pady=10)
+        self.hash_res = ctk.CTkEntry(self.hash_frame, width=500)
+        self.hash_res.pack(pady=10)
+
+    def run_hash(self):
+        text = self.hash_input.get().encode()
+        algo = self.algo_choice.get()
+        if algo == "MD5": res = hashlib.md5(text).hexdigest()
+        elif algo == "SHA-1": res = hashlib.sha1(text).hexdigest()
+        else: res = hashlib.sha256(text).hexdigest()
+        self.hash_res.delete(0, "end")
+        self.hash_res.insert(0, res)
+
+    # --- Tool 3: Brute Force Simulator ---
+    def create_brute_frame(self):
+        self.brute_frame = ctk.CTkFrame(self)
+        ctk.CTkLabel(self.brute_frame, text="⚡ Brute Force Simulator", font=("Arial", 24, "bold")).pack(pady=10)
+        
+        self.brute_pwd = ctk.CTkEntry(self.brute_frame, placeholder_text="Password to simulate", show="*")
+        self.brute_pwd.pack(pady=10)
+
+        self.brute_progress = ctk.CTkProgressBar(self.brute_frame, width=400)
+        self.brute_progress.pack(pady=10)
+        self.brute_progress.set(0)
+
+        self.brute_label = ctk.CTkLabel(self.brute_frame, text="Est. Time: --")
+        self.brute_label.pack(pady=10)
+
+        ctk.CTkButton(self.brute_frame, text="Start Attack", command=self.simulate_attack).pack(pady=10)
+
+    def simulate_attack(self):
+        pwd = self.brute_pwd.get()
+        if not pwd: return
+        
+        # Calculation simulation
+        charset = 62 # a-z, A-Z, 0-9
+        combos = charset ** len(pwd)
+        speed = 1000000 # 1 Million hashes/sec
+        seconds = combos / speed
+        
+        self.brute_label.configure(text=f"Combinations: {combos:,}\nEstimated Time: {seconds:.2f} seconds")
+        
+        def run_progress():
+            for i in range(101):
+                time.sleep(0.02)
+                self.brute_progress.set(i/100)
+            messagebox.showinfo("Success", "Password Cracked (Simulated)")
+
+        threading.Thread(target=run_progress).start()
+
+    # --- Tool 4: Password Analyzer ---
+    def create_analyze_frame(self):
+        self.analyze_frame = ctk.CTkFrame(self)
+        ctk.CTkLabel(self.analyze_frame, text="🛡️ Password Analyzer", font=("Arial", 24, "bold")).pack(pady=10)
+
+        self.analyze_entry = ctk.CTkEntry(self.analyze_frame, placeholder_text="Enter password", width=300)
+        self.analyze_entry.pack(pady=10)
+
+        self.strength_bar = ctk.CTkProgressBar(self.analyze_frame, width=400)
+        self.strength_bar.pack(pady=10)
+        self.strength_bar.set(0)
+
+        self.analyze_label = ctk.CTkLabel(self.analyze_frame, text="Score: 0/100")
+        self.analyze_label.pack(pady=10)
+
+        ctk.CTkButton(self.analyze_frame, text="Analyze", command=self.analyze_pwd).pack(pady=10)
+
+    def analyze_pwd(self):
+        pwd = self.analyze_entry.get()
+        score = min(len(pwd) * 10, 100)
+        
+        color = "red" if score < 40 else "yellow" if score < 70 else "green"
+        self.strength_bar.configure(progress_color=color)
+        self.strength_bar.set(score/100)
+        self.analyze_label.configure(text=f"Score: {score}/100\nRating: {'Strong' if score > 70 else 'Weak'}")
+
+if __name__ == "__main__":
+    app = CrackberryApp()
+    app.mainloop()
